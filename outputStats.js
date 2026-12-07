@@ -23,33 +23,42 @@ function outputStatsToUi(stats, tier_up, cubeType, itemLevel) {
     var cubeEightFive = eighty_fifth //results.cubeEightFive
     var cubeNineFive = nintey_fifth //results.cubeNineFive
 
+    // Quanah: two currencies. The badge (Inspector's Mapaе) rerolls cost
+    // Mapaе Fragments; everything else costs Quanah Crystals.
+    var isBadge = (cubeType === "mapae");
+    var currencyName = isBadge ? "Mapaе Fragments" : "Quanah Crystals";
+    var currencyShort = isBadge ? "fragments" : "crystals";
+    var perReroll = getCubeCost(cubeType);
+    var perRerollNote = isBadge
+        ? "(4 Mapaе Fragments per reroll; same Bright-equivalent rates as the crystal reroll)"
+        : "(20 crystals per reroll; tutorial gives 2,000 crystals = 100 rerolls)";
 
     document.getElementById('result').style.display = '';
     document.getElementById('result').innerHTML =
         `
     <div class="container secondarycon">
       <div class=" statBox statBox1" style="background-color:#aaa;">
-        <h2 style="text-align:center;">Quanah Crystal Stats</h2>
+        <h2 style="text-align:center;">${currencyName} Stats</h2>
             <p style="text-align:center;"">
                 Average cost: ${averageCost.toLocaleString()}<br />
             Median cost: ${medianCost.toLocaleString()}<br />
-                (20 crystals per reroll; tutorial gives 2,000 crystals = 100 rerolls)<br />
+                ${perRerollNote}<br />
             </p>
       </div>
       <div class=" statBox statBox2" style="background-color:#bbb;">
-        <h2 style="text-align:center;">Quanah Crystal Percentiles</h2>
+        <h2 style="text-align:center;">${currencyName} Percentiles</h2>
         <p style="text-align:center;"">
-            75% chance within ${costSevenFive.toLocaleString()} Quanah Crystals<br />
-            85% chance within ${costEightFive.toLocaleString()} Quanah Crystals<br />
-            95% chance within ${costNineFive.toLocaleString()} Quanah Crystals<br />
+            75% chance within ${costSevenFive.toLocaleString()} ${currencyName}<br />
+            85% chance within ${costEightFive.toLocaleString()} ${currencyName}<br />
+            95% chance within ${costNineFive.toLocaleString()} ${currencyName}<br />
         </p>
       </div>
       
       <div class=" statBox statBox3" style="background-color:#aaa;">
         <h2 style="text-align:center;"">Cube Stats</h2>
             <p style="text-align:center;"">
-                Average cubes: ${averageCubeCount.toLocaleString()} rerolls (20 crystals each)<br />
-                Median cubes: ${medianCubeCount.toLocaleString()} rerolls (20 crystals each)<br />
+                Average cubes: ${averageCubeCount.toLocaleString()} rerolls (${perReroll} ${currencyShort} each)<br />
+                Median cubes: ${medianCubeCount.toLocaleString()} rerolls (${perReroll} ${currencyShort} each)<br />
             </p>
       </div>
       <div class=" statBox statBox4" style="background-color:#bbb;">

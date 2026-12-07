@@ -23,8 +23,9 @@ So, compared with the original:
 | Output | Mesos stats / percentiles | **Quanah Crystal stats / percentiles** |
 
 Only these files were changed: `index.html`, `main.js`, `cubes.js`,
-`updateOtherElements.js`, `outputStats.js`. The probability engine is
-untouched: `getProbability.js`, `statistics.js`, and the 1.3 MB
+`updateOtherElements.js`, `outputStats.js`, and `getProbability.js` (one
+line: the badge's "mapae" reroll reads the "black" line tables). The
+probability engine is otherwise untouched: `statistics.js`, and the 1.3 MB
 `cubeRates.js` line-rate tables (auto-generated 11/14/2023 from KMS data).
 
 ## The one big assumption — read this
@@ -50,6 +51,24 @@ What is known:
 If Quanah turns out to use different rates, change only
 `tier_rates["black"]` in `cubes.js` and the `"black"` tables in
 `cubeRates.js` — the 20-crystal cost math stays the same.
+
+## Badge — Inspector's Mapaе (added Dec 7, 2026)
+
+The badge is the odd one out: it does not use Quanah Crystals at all. Its
+potential is rerolled with **Mapaе Fragments, 4 per reroll** (confirmed by
+Gene, Dec 7, 2026 — read off the Enhance UI). The tier-up and line rates
+are the **same Bright / Black-equivalent rates** as the crystal reroll
+(also confirmed by Gene). So the only thing that changes for the badge is
+the currency: pick Item Category → Badge and the calculator switches to
+fragments automatically (item level is set to 160, the badge's level).
+
+One caveat carries over from the original calculator: there is no
+published badge line-rate data (KMS does not publish it), so badge lines
+still use the heart tables as a stand-in (`getProbability.js` maps badge
+→ heart, and "mapae" → "black" for the rate tables). The reroll-count
+math is therefore the same as the crystal reroll; only the cost is in
+fragments. Badge, Rare → Legendary tier-ups only: ≈ 35 rerolls → 35 × 4
+= **~140 Mapaе Fragments** on average.
 
 ## How to host it on GitHub Pages
 
@@ -91,3 +110,6 @@ a licence. Keep the attribution in the footer either way.
 - Starting 2,000 crystals = 100 rerolls. If the calculator says you need
   >100 rerolls on average for a target, the tutorial stash alone will not
   cover the average case.
+- Badge (Inspector's Mapaе): same reroll counts as the crystal reroll, at
+  4 fragments each — Rare → Legendary tier-ups only ≈ 35 rerolls →
+  **~140 Mapaе Fragments** on average.

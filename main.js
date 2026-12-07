@@ -42,6 +42,19 @@ const calculateResults = function () {
   setTimeout(loaderOff, 100);
 };
 
+// Quanah: the reroll type follows the item. The Inspector's Mapaе (badge)
+// is rerolled with Mapaе Fragments, not crystals; everything else uses the
+// 20-crystal reroll. The badge is Lv. 160, so set the item level too.
+function syncRerollTypeForItem() {
+  const itemType = document.getElementById('itemType').value;
+  if (itemType === 'badge') {
+    document.getElementById('cubeType').value = 'mapae';
+    document.getElementById('itemLevel').value = 160;
+  } else {
+    document.getElementById('cubeType').value = 'black';
+  }
+}
+
 
 document.addEventListener("DOMContentLoaded", function () {
   setTimeout(function () {
@@ -58,13 +71,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const $desiredStats = $('#desiredStats');
   document.getElementById('desiredTier').addEventListener("change", function () {
-    const desiredTier = parseInt($(this).val());
+    const desiredTier = parseInt($('#desiredTier').val());
     const currentTier = updateCurrentTier(desiredTier);
     updateCubeType(desiredTier, currentTier);
     updateDesiredStats();
   });
 
   document.getElementById("itemType").addEventListener("change", function () {
+    syncRerollTypeForItem();
     var desiredTier = document.getElementById('desiredTier').value
     if (desiredTier !== 0) {
       updateDesiredStats();
@@ -108,8 +122,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.getElementById("calculateButton").addEventListener("click", calculateResults);
 
-  // Quanah: lock to Bright/Black-equivalent rerolls.
-  document.getElementById("cubeType").value = "black";
+  // Quanah: reroll type follows the item (badge -> Mapaе Fragments, else
+  // the 20-crystal Bright/Black-equivalent reroll).
+  syncRerollTypeForItem();
   // Populate the select options:
   updateDesiredStatsOptions();
 }, false);

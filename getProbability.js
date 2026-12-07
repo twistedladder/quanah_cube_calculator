@@ -412,11 +412,14 @@ function getProbability(desiredTier, probabilityInput, itemType, cubeType, itemL
     const tier = tierNumberToText[desiredTier];
     const itemLabel = convertItemType(itemType);
 
-    // get the cubing data for this input criteria from cubeRates (which is based on json data)
+    // Quanah: the badge's Mapaе reroll uses Bright/Black-equivalent line
+    // rates (confirmed by Gene, Dec 7 2026), so map "mapae" to the "black"
+    // tables — cubeRates has no "mapae" tables.
+    const cubeLabel = (cubeType === "mapae") ? "black" : cubeType;
     const raw_cubeData = {
-        first_line: cubeRates.lvl120to200[itemLabel][cubeType][tier].first_line,
-        second_line: cubeRates.lvl120to200[itemLabel][cubeType][tier].second_line,
-        third_line: cubeRates.lvl120to200[itemLabel][cubeType][tier].third_line,
+        first_line: cubeRates.lvl120to200[itemLabel][cubeLabel][tier].first_line,
+        second_line: cubeRates.lvl120to200[itemLabel][cubeLabel][tier].second_line,
+        third_line: cubeRates.lvl120to200[itemLabel][cubeLabel][tier].third_line,
     };
 
     // make adjustments to stat values if needed (for items lvl 160 or above)

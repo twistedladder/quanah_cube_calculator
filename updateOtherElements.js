@@ -1,11 +1,14 @@
 // These functions update options when the user selects something else incompatible to save a few clicks.
 // Quanah: there is no cube choice. Every reroll is Bright/Black-equivalent,
-// so always return "black" regardless of tiering-up vs line-rolling.
-// (Original code picked master for Epic and red for Legendary line-rolling.)
+// so the reroll type follows the item: the Inspector's Mapaе (badge) uses
+// Mapaе Fragments ("mapae"), everything else uses the 20-crystal reroll
+// ("black"). (Original code picked master for Epic and red for Legendary
+// line-rolling.)
 function updateCubeType(desiredTier, currentTier) {
     const $cubeType = $('#cubeType');
-    $cubeType.val("black");
-    return "black";
+    const cubeType = (document.getElementById('itemType').value === 'badge') ? 'mapae' : 'black';
+    $cubeType.val(cubeType);
+    return cubeType;
 }
 
 // Update the desired tier if it needs updating and return whatever value it has afterwards.

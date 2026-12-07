@@ -15,11 +15,24 @@
 // Original meso costs were: Red/Glowing 12,000,000, Black/Bright 22,000,000,
 // Master/Hard 7,500,000, plus a reveal fee of up to 20 * itemLevel^2 mesos.
 // All of that is replaced below by a flat 20 crystals per reroll.
+// BADGE (Inspector's Mapaе) — added Dec 7, 2026, confirmed by Gene:
+//  - The badge's potential is rerolled with Mapaе Fragments, 4 per reroll,
+//    NOT Quanah Crystals. Tier-up and line rates are the SAME as the
+//    Bright / Black-equivalent crystal reroll, so the badge reuses the
+//    "black" tier-up rates and the "black" line tables (see getProbability.js,
+//    which maps "mapae" -> "black" for the cubeRates lookup). Only the
+//    currency and the per-reroll cost differ.
 const QUANAH_CRYSTALS_PER_REROLL = 20;
+const MAPAE_FRAGMENTS_PER_REROLL = 4;
 
 function getCubeCost(cubeType) {
-    // Every Quanah reroll costs 20 crystals, whatever the tier.
-    return QUANAH_CRYSTALS_PER_REROLL;
+    // Cost per reroll in the reroll's own currency: 20 crystals for regular
+    // gear, 4 Mapaе Fragments for the Inspector's Mapaе (badge).
+    return (cubeType === "mapae") ? MAPAE_FRAGMENTS_PER_REROLL : QUANAH_CRYSTALS_PER_REROLL;
+}
+
+function getCubeCurrencyName(cubeType) {
+    return (cubeType === "mapae") ? "Mapaе Fragments" : "Quanah Crystals";
 }
 
 function getRevealCostConstant(itemLevel) {
@@ -28,8 +41,8 @@ function getRevealCostConstant(itemLevel) {
 }
 
 function cubingCost(cubeType, itemLevel, totalCubeCount) {
-    // Crystals, not mesos: 20 crystals x number of rerolls.
-    return QUANAH_CRYSTALS_PER_REROLL * totalCubeCount;
+    // Cost in the reroll's own currency (crystals or Mapaе Fragments).
+    return getCubeCost(cubeType) * totalCubeCount;
 }
 
 function getTierCosts(currentTier, desiredTier, cubeType, DMT) {
@@ -84,6 +97,13 @@ const tier_rates = {
         0: 0.17,
         1: 0.11,
         2: 0.05
+    },
+    // Quanah badge (Inspector's Mapaе): same tier-up rates as Bright/Black.
+    // Confirmed by Gene, Dec 7, 2026. Only the currency differs (fragments).
+    "mapae": {
+        0: 0.17,
+        1: 0.11,
+        2: 0.05
     }
 }
 
@@ -113,7 +133,9 @@ const prime_line_rates = {
     "master": [1, 0.01858, 0.01858],
     "meister": [1, 0.001996, 0.001996],
     "red": [1, 0.1, 0.01],
-    "black": [1, 0.2, 0.05]
+    "black": [1, 0.2, 0.05],
+    // Badge reroll: same prime line rates as Bright/Black.
+    "mapae": [1, 0.2, 0.05]
 }
 
 const maxCubeTier = {
@@ -122,4 +144,5 @@ const maxCubeTier = {
     "meister": 3,
     "red": 3,
     "black": 3,
+    "mapae": 3,
 }
