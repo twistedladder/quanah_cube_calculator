@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quanah Star Force Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<script src="../jquery-3.4.1.slim.js"></script>
+<script src="../bootstrap.js"></script>
+<script src="main.js"></script>
+<link rel="stylesheet" href="../bootstrap.css">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .cost-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  .cost-table th, .cost-table td { border: 1px solid #ccc; padding: 4px 8px; text-align: center; }
+  .note { background: #fff3cd; border: 1px solid #e6c200; padding: 12px; margin: 12px 0; border-radius: 6px; }
+</style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(-45deg, rgba(114,34,121,1) 10%, rgba(236,73,142,1) 90%);">
+  <span class="navbar-brand">Quanah World Tools</span>
+  <div class="collapse navbar-collapse"><div class="navbar-nav">
+    <a class="nav-item nav-link" href="../">Cubing</a>
+    <a class="nav-item nav-link active" href="#">Starforcing</a>
+  </div></div>
+</nav>
+
+<div class="container-fluid head">
+  <h1>Star Force Experimental Probability — Quanah World</h1>
+  <p>Level 200 item, Quanah Crystals only. Monte Carlo simulation, same idea as MathBro's Star Force Calculator, with Quanah rates and costs.</p>
+</div>
+
+<div class="container margin-bottom-footer">
+  <div class="note">
+    <strong>What this is built on — read before trusting the numbers:</strong>
+    <ul>
+      <li><strong>Costs, level 200, Mode 1:</strong> reaching 1–5★ = 10 crystals, 6–10★ = 20, 11–15★ = 30, 16★ = 71, 17★ = 84, 18★ = 98, 19★ = 113, 20★ = 130, 21★ = 149, 22★ = 169. Gene confirmed 0–18★ in-game; 19–22★ are from masonym.dev — confirm them as you starforce past 18★.</li>
+      <li><strong>No separate safeguard toggle:</strong> boom protection is the Enhancement Modes. Mode 4 is no-boom — 3× at 15–17★ (that's Gene's 71 → 213 at 16★), 6.5× at 18–21★, and at 18★+ it also cuts success. Modes 2–3 partially cut boom for 1.5–3.5× cost.</li>
+      <li><strong>Rates</strong> (masonym.dev, level 200, Mode 1): success 99.8% at 0→1★ falling to 31.5% at 14–17★, 15.8% at 17–19★ and 21–22★, 31.5% at 20→21★; boom 2.1% at 15–17★, 6.7% at 17–19★, 8.4% at 19–20★, 10.3% at 20–21★, 12.6% at 21–22★. Boom drops to 12★ (15–19★), 15★ (20→21★), 17★ (21→22★). These are <em>not</em> GMS/KMS rates. Masonym.dev gives no explicit source for the numbers.</li>
+      <li><strong>Sunny Sunday:</strong> 30% less destruction only — its 30% cost discount does <em>not</em> apply to Quanah Crystals. No 5/10/15, no MVP discount.</li>
+    </ul>
+  </div>
+
+  <div class="container-fluid maincon">
+    <form onsubmit="return false">
+      <div class="col-sm-12 containOne">
+        <p>Item Level: <input type="number" id="level" value="200" disabled /> (level 200 only for now — costs for other levels are unknown)</p>
+        <p>Enhancement Mode (15★+ only): <select id="mode">
+          <option value="1">Mode 1 — cheapest, full boom chance</option>
+          <option value="2">Mode 2 — less boom, higher cost</option>
+          <option value="3">Mode 3 — much less boom, higher cost</option>
+          <option value="4">Mode 4 — no boom (3× at 15–17★, 6.5× at 18–21★)</option>
+        </select></p>
+        <p><label><input type="checkbox" id="sunny_sunday" /> Sunny Sunday: 30% less destruction (no cost discount on crystals)</label></p>
+      </div>
+      <div class="col-sm-12 containOne">
+        <p>Current Stars: <input type="number" id="cur_stars" value="0" /></p>
+        <p>Target Stars: <input type="number" id="target_stars" value="22" /> (max 22)</p>
+      </div>
+      <div class="col-sm-12 containOne">
+        <p>Number of Trials: <input type="number" id="trials" value="10000" /></p>
+      </div>
+      <div class="col-sm-12 containTwo">
+        <button id="calculateButton" type="submit" class="btn btnSubmit">Calculate</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="error-container" class="containThree" style="display:none"><div id="error-msg"></div></div>
+  <div id="result" style="display:none"></div>
+
+  <h2 style="margin-top:24px;">Per-star costs and rates (level 200, Mode 1)</h2>
+  <table class="cost-table">
+    <thead><tr><th>Attempt</th><th>Cost (crystals)</th><th>Success</th><th>Boom</th><th>Boom drops to</th></tr></thead>
+    <tbody id="cost-table-body"></tbody>
+  </table>
+  <p style="margin-top:12px;">Confirm the 19–22★ costs (113 / 130 / 149 / 169) as you starforce past 18★, and whether a boom ever drops you anywhere other than 12★ / 15★ / 17★ as listed above.</p>
+</div>
+</body>
+</html>
