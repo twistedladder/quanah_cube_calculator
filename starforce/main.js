@@ -1,165 +1,500 @@
-// Quanah Star Force Simulator - Level 200, Quanah Crystals only.
-// Forked in spirit from MathBro's Star Force Calculator, but the rates and
-// costs are Quanah-specific and DIFFERENT from GMS/KMS. Do not swap in the
-// BrendonMay kmsRates / meso cost formulas - they are wrong here.
-//
-// COSTS (level 200, Mode 1): Gene's in-game numbers for 0-18 match
-// masonym.dev exactly, and masonym.dev supplies 19-22 (unverified by Gene
-// yet - confirm as he starforces past 18):
-//   Reach 1-5: 10, 6-10: 20, 11-15: 30, 16: 71, 17: 84, 18: 98,
-//   19: 113, 20: 130, 21: 149, 22: 169 crystals per attempt.
-//   Cost is per attempt to REACH the target star.
-//
-// RATES (masonym.dev Quanah calculator, verified Dec 7 2026, item level
-// 200, Mode 1, Sunny Sunday off): success / destroy, failure otherwise
-// is maintain, no decrease. Boom drops: 12 for 15-19, 15 for 20->21,
-// 17 for 21->22. Star Catch is gone in-game; its bonus is already in
-// these success rates (masonym.dev changelog, 2026-09-09).
-// The page gives no explicit source attribution for the numbers.
-//
-// ENHANCEMENT MODES (15-21 only, "same multipliers as regular
-// star forcing with meso"): higher modes cut destroy, at 18+ they also
-// cut success. Mode 4 = no boom. Cost = floor(Mode 1 cost x multiplier).
-// Gene's "safeguard 3x at 16" is Mode 4 at 15-17 (x3, success unchanged).
-//
-// SUNNY SUNDAY: 30% less destruction (to 21), NO cost discount on
-// Quanah Crystals. Modelled as destroy x 0.7, cost unchanged.
-const QUANAH_COSTS_LVL200 = {
-  0: 10, 1: 10, 2: 10, 3: 10, 4: 10,
-  5: 20, 6: 20, 7: 20, 8: 20, 9: 20,
-  10: 30, 11: 30, 12: 30, 13: 30, 14: 30,
-  15: 71, 16: 84, 17: 98, 18: 113, 19: 130, 20: 149, 21: 169,
-};
-const MAX_STAR = 22;
-const QUANAH_RATES_M1 = { // [success, destroy]
-  0: [0.998, 0], 1: [0.945, 0], 2: [0.893, 0], 3: [0.893, 0], 4: [0.84, 0],
-  5: [0.788, 0], 6: [0.735, 0], 7: [0.683, 0], 8: [0.63, 0], 9: [0.578, 0],
-  10: [0.525, 0], 11: [0.473, 0], 12: [0.42, 0], 13: [0.368, 0], 14: [0.315, 0],
-  15: [0.315, 0.021], 16: [0.315, 0.021], 17: [0.158, 0.067],
-  18: [0.158, 0.067], 19: [0.158, 0.084], 20: [0.315, 0.103], 21: [0.158, 0.126],
-};
-const BOOM_DROP_TO = { 15: 12, 16: 12, 17: 12, 18: 12, 19: 12, 20: 15, 21: 17 };
-// Enhancement modes: [success, destroy, cost multiplier] per current star
-const MODES = {
-  15: { 1: [0.315, 0.021, 1],   2: [0.315, 0.014, 1.5], 3: [0.315, 0.0069, 2.5], 4: [0.315, 0, 3] },
-  16: { 1: [0.315, 0.021, 1],   2: [0.315, 0.014, 1.5], 3: [0.315, 0.0069, 2.5], 4: [0.315, 0, 3] },
-  17: { 1: [0.158, 0.067, 1],   2: [0.158, 0.042, 1.5], 3: [0.158, 0.017, 2.5],  4: [0.158, 0, 3] },
-  18: { 1: [0.158, 0.067, 1],   2: [0.126, 0.044, 2],   3: [0.105, 0.018, 3.5],  4: [0.084, 0, 6.5] },
-  19: { 1: [0.158, 0.084, 1],   2: [0.126, 0.061, 2],   3: [0.105, 0.036, 3.5],  4: [0.084, 0, 6.5] },
-  20: { 1: [0.315, 0.103, 1],   2: [0.263, 0.074, 2],   3: [0.21, 0.04, 3.5],    4: [0.158, 0, 6.5] },
-  21: { 1: [0.158, 0.126, 1],   2: [0.126, 0.087, 2],   3: [0.105, 0.045, 3.5],  4: [0.084, 0, 6.5] },
-};
-function ratesFor(currentStar, mode, sunnySunday) {
-  let [pS, pB] = currentStar >= 15 ? MODES[currentStar][mode] : QUANAH_RATES_M1[currentStar];
-  if (sunnySunday && pB > 0) pB = pB * 0.7;
-  return [pS, pB];
+// Returns the value at a given percentile in a sorted numeric array.
+// "Linear interpolation between closest ranks" method
+var CREATED_CHART = false
+
+function loaderOn() {
+    $('#loader1').show();
+    $('#loader2').show();
+    setTimeout(do_stuff, 100);
 }
-function attemptCost(currentStar, mode) {
-  const base = QUANAH_COSTS_LVL200[currentStar];
-  if (base === undefined) return null;
-  const mult = currentStar >= 15 ? MODES[currentStar][mode][2] : 1;
-  return Math.floor(base * mult);
+
+function loaderOff() {
+    $('#loader1').hide();
+    $('#loader2').hide()
 }
-function simulateOne(currentStars, targetStars, mode, sunnySunday) {
-  let stars = currentStars, crystals = 0, booms = 0, attempts = 0;
-  while (stars < targetStars) {
-    const cost = attemptCost(stars, mode);
-    if (cost === null) return null;
-    crystals += cost; attempts++;
-    const [pS, pB] = ratesFor(stars, mode, sunnySunday);
-    const roll = Math.random();
-    if (roll < pS) stars++;
-    else if (roll < pS + pB) { booms++; stars = BOOM_DROP_TO[stars]; }
-    if (attempts > 200000) return null;
-  }
-  return { crystals, booms, attempts };
+
+function percentile(arr, p) {
+    if (arr.length === 0) return 0;
+    if (typeof p !== 'number') throw new TypeError('p must be a number');
+    if (p <= 0) return arr[0];
+    if (p >= 1) return arr[arr.length - 1];
+
+    var index = (arr.length - 1) * p,
+        lower = Math.floor(index),
+        upper = lower + 1,
+        weight = index % 1;
+
+    if (upper >= arr.length) return arr[lower];
+    return arr[lower] * (1 - weight) + arr[upper] * weight;
 }
-function percentile(sorted, p) {
-  if (!sorted.length) return 0;
-  const idx = (sorted.length - 1) * p;
-  const lo = Math.floor(idx), hi = Math.ceil(idx);
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+
+// Returns the percentile of the given value in a sorted numeric array.
+function percentRank(arr, v) {
+    if (typeof v !== 'number') throw new TypeError('v must be a number');
+    for (var i = 0, l = arr.length; i < l; i++) {
+        if (v <= arr[i]) {
+            while (i < l && v === arr[i]) i++;
+            if (i === 0) return 0;
+            if (v !== arr[i - 1]) {
+                i += (v - arr[i - 1]) / (arr[i] - arr[i - 1]);
+            }
+            return i / l;
+        }
+    }
+    return 1;
 }
-function fmt(n) { return Math.round(n).toLocaleString(); }
-function runCalculator() {
-  const cur = parseInt(document.getElementById('cur_stars').value, 10);
-  const target = parseInt(document.getElementById('target_stars').value, 10);
-  const trials = parseInt(document.getElementById('trials').value, 10) || 10000;
-  const mode = parseInt(document.getElementById('mode').value, 10);
-  const sunnySunday = document.getElementById('sunny_sunday').checked;
-  const err = document.getElementById('error-msg');
-  const out = document.getElementById('result');
-  err.style.display = 'none'; out.style.display = 'none';
-  if (isNaN(cur) || isNaN(target) || cur < 0 || target < 0 || target <= cur) {
-    err.style.display = ''; err.innerHTML = '<p style="color:#8b3687">Error: target stars must be higher than current stars, both 0 or more.</p>'; return;
+
+function standardDeviation(values) {
+    var avg = average(values);
+
+    var squareDiffs = values.map(function (value) {
+        var diff = value - avg;
+        var sqrDiff = diff * diff;
+        return sqrDiff;
+    });
+
+    var avgSquareDiff = average(squareDiffs);
+
+    var stdDev = Math.sqrt(avgSquareDiff);
+    return stdDev;
+}
+
+function average(data) {
+    var sum = data.reduce(function (sum, value) {
+        return sum + value;
+    }, 0);
+
+    var avg = sum / data.length;
+    return avg;
+}
+
+function median(values) {
+
+    values.sort(function (a, b) {
+        return a - b;
+    });
+
+    var half = Math.floor(values.length / 2);
+
+    if (values.length % 2)
+        return values[half];
+    else
+        return (values[half - 1] + values[half]) / 2.0;
+}
+
+function attemptCost(current_star, item_level, mode) {
+    // Quanah: Mode 1 base cost from the per-level table, multiplied by the
+    // Enhancement Mode multiplier (modes only apply at 15+), rounded down.
+    // Returns null when the item level has no cost table.
+    var base_cost = getBaseCost(current_star, item_level);
+    if (base_cost === null) return null;
+    var multiplier = 1;
+    if (current_star >= 15 && QUANAH_MODES[current_star]) {
+        multiplier = QUANAH_MODES[current_star][mode][2];
+    }
+    return Math.floor(base_cost * multiplier);
+}
+
+function grabColumnColors(boomsAmount, boomPercentiles) {
+    let backgroundColors = [
+        'rgba(75, 192, 192, 0.2)', // green
+        'rgba(54, 162, 235, 0.2)', // blue
+        'rgba(255, 205, 86, 0.2)', // yellow
+        'rgba(255, 159, 64, 0.2)', // orange
+        'rgba(255, 99, 132, 0.2)', // red
+        'rgba(192, 192, 192, 0.2)',// gray
+    ];
+    let borderColors = [
+        'rgb(75, 192, 192)',
+        'rgb(54, 162, 235)',
+        'rgb(255, 205, 86)',
+        'rgb(255, 159, 64)',
+        'rgb(255, 99, 132)',
+        'rgb(192, 192, 192)',
+    ];
+
+    switch (true) {
+        case boomsAmount == 0:
+            return {
+                background: backgroundColors[0],
+                border: borderColors[0]
+            };
+        case boomsAmount <= boomPercentiles.median_booms:
+            return {
+                background: backgroundColors[1],
+                border: borderColors[1]
+            };
+        case boomsAmount <= boomPercentiles.seventy_fifth_percentile_boom:
+            return {
+                background: backgroundColors[2],
+                border: borderColors[2]
+            };
+        case boomsAmount <= boomPercentiles.eighty_fifth_percentile_boom:
+            return {
+                background: backgroundColors[3],
+                border: borderColors[3]
+            };
+        case boomsAmount <= boomPercentiles.ninty_fifth_percentile_boom:
+            return {
+                background: backgroundColors[4],
+                border: borderColors[4]
+            };
+        default:
+            return {
+                background: backgroundColors[5],
+                border: borderColors[5]
+            };
+    }
+}
+
+
+function createCanvas(chartData, canvasId, chartContainer) {
+
+    let canvas = document.createElement('canvas');
+    canvas.setAttribute('id', canvasId);
+    document.querySelector('#' + chartContainer).appendChild(canvas);
+
+    let chart = new Chart(document.getElementById(canvasId), {
+        type: 'bar',
+        data: chartData,
+        options: {
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Frequency Histogram',
+                    padding: {
+                        top: 30,
+                        bottom: 20
+                    },
+                    font: { size: 20 }
+                },
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        title: function (context) {
+                            let label = context[0].label;
+                            if (label == '0') return 'No Boom';
+                            return label == '1' ? '1 Boom' : `${label} Booms`;
+                        },
+                        label: function (context) {
+                            let trialsAmount = context.dataset.data.reduce((partialSum, a) => partialSum + a, 0);
+                            return `${context.raw} occurrences (${context.raw * 100 / trialsAmount}%)`;
+                        },
+                    }
+                },
+            },
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Boom Amount',
+                        font: { size: 18 },
+                    }
+                },
+                y: {}
+            },
+            interaction: {
+                intersect: false,
+                mode: 'index',
+            },
+        }
+    });
+    return chart;
+}
+function updateBoomChart(boom_result_list, boomPercentiles) {
+    let boomMap = boom_result_list.reduce((acc, e) => acc.set(e, (acc.get(e) || 0) + 1), new Map());
+    let colorMatrix = Array.from(boomMap.keys()).map(key => {
+      return grabColumnColors(key, boomPercentiles);
+    });
+  
+    let backgroundArray = colorMatrix.map(el => el.background);
+    let borderArray = colorMatrix.map(el => el.border);
+  
+    const chartData = {
+      labels: Array.from(boomMap.keys()),
+      datasets: [{
+        data: Array.from(boomMap.values()),
+        backgroundColor: backgroundArray,
+        borderColor: borderArray,
+        borderWidth: 1
+      }]
+    };
+  
+    // Get the existing canvas and chart instance
+    const canvas = document.getElementById('boom-chart');
+    const chart = Chart.getChart(canvas);
+  
+    if (chart) {
+      chart.data = chartData;
+      chart.update();
+    } else {
+      console.error("Chart instance not found on canvas: boom-chart");
+    }
+    return chart
   }
-  if (target > MAX_STAR) {
-    err.style.display = ''; err.innerHTML = `<p style="color:#8b3687">Max target is ${MAX_STAR}★ in Quanah.</p>`; return;
-  }
-  const costs = [], boomsList = [], attemptsList = [];
-  for (let i = 0; i < trials; i++) {
-    const r = simulateOne(cur, target, mode, sunnySunday);
-    if (!r) { err.style.display = ''; err.innerHTML = '<p style="color:#8b3687">Simulation failed - please try again.</p>'; return; }
-    costs.push(r.crystals); boomsList.push(r.booms); attemptsList.push(r.attempts);
-  }
-  const sortedCosts = [...costs].sort((a,b)=>a-b);
-  const sortedBooms = [...boomsList].sort((a,b)=>a-b);
-  const avg = costs.reduce((a,b)=>a+b,0)/trials;
-  const avgBooms = boomsList.reduce((a,b)=>a+b,0)/trials;
-  const avgAttempts = attemptsList.reduce((a,b)=>a+b,0)/trials;
-  const noBoomPct = (boomsList.filter(b=>b===0).length/trials*100).toFixed(1);
-  out.style.display = '';
-  out.innerHTML = `
+
+function buildBoomChart(boom_result_list, boomPercentiles) {
+
+    let boomMap = boom_result_list.reduce((acc, e) => acc.set(e, (acc.get(e) || 0) + 1), new Map());
+    let colorMatrix = Array.from(boomMap.keys()).map(key => {
+        return grabColumnColors(key, boomPercentiles);
+    });
+
+    let backgroundArray = colorMatrix.map(el => el.background);
+    let borderArray = colorMatrix.map(el => el.border);
+
+    const chartData = {
+        labels: Array.from(boomMap.keys()),
+        datasets: [{
+            data: Array.from(boomMap.values()),
+            backgroundColor: backgroundArray,
+            borderColor: borderArray,
+            borderWidth: 1
+        }]
+    };
+    // document.getElementById('boom-chart').remove();
+    let chart = createCanvas(chartData, 'boom-chart', 'boom-chart-container');
+    return chart;
+}
+
+function determineOutcome(current_star, mode, sunny_sunday) {
+    /** Quanah: returns either "Success", "Maintain", or "Boom".
+        No decrease, no 5/10/15, no star catching, no chance time.
+        Failure that is not a boom is a maintain. */
+    var rates = getRates(current_star, mode, sunny_sunday);
+    var probability_success = rates[0];
+    var probability_boom = rates[1];
+    var outcome = Math.random();
+
+    if (outcome <= probability_success) {
+        return "Success"
+    } else if (outcome < probability_success + probability_boom) {
+        return "Boom"
+    } else {
+        return "Maintain"
+    }
+}
+
+function performExperiment(current_stars, desired_star, item_level, mode, sunny_sunday) {
+    /** returns [total_crystals, total_booms], or null if the level has no cost table */
+    var current_star = current_stars;
+    var total_crystals = 0;
+    var total_booms = 0;
+
+    while (current_star < desired_star) {
+        var cost = attemptCost(current_star, item_level, mode);
+        if (cost === null) return null;
+        total_crystals = total_crystals + cost;
+
+        var outcome = determineOutcome(current_star, mode, sunny_sunday);
+
+        if (outcome == "Success") {
+            current_star++
+        } else if (outcome == "Boom") {
+            current_star = getBoomStar(current_star);
+            total_booms++;
+        }
+        // Maintain: star stays the same, try again.
+    }
+
+    return [total_crystals, total_booms]
+}
+
+function repeatExperiment(total_trials, current_star, desired_star, item_level, mode, sunny_sunday) {
+    //* return [average_cost, average_booms, crystal_result_list, boom_result_list] */
+    var total_crystals = 0;
+    var total_booms = 0;
+    var current_trial = 0;
+    var crystal_result_list = [];
+    var boom_result_list = [];
+
+    while (current_trial < total_trials) {
+        // One experiment per trial: cost and booms come from the SAME trial
+        // (the original ran performExperiment twice, so its cost and boom
+        // lists were from different trials).
+        var trial = performExperiment(current_star, desired_star, item_level, mode, sunny_sunday);
+        if (trial === null) return null;
+        crystal_result_list.push(trial[0]);
+        boom_result_list.push(trial[1]);
+
+        total_crystals = total_crystals + trial[0];
+        total_booms = total_booms + trial[1];
+        current_trial++;
+    }
+    var average_cost = parseFloat((total_crystals / total_trials).toFixed(0));
+    var average_booms = parseFloat((total_booms / total_trials).toFixed(2));
+
+    var median_cost = median(crystal_result_list);
+    var median_booms = median(boom_result_list);
+
+    var max_cost = Math.max.apply(Math, crystal_result_list);
+    var max_booms = Math.max.apply(Math, boom_result_list);
+
+    var min_cost = Math.min.apply(Math, crystal_result_list);
+    var min_booms = Math.min.apply(Math, boom_result_list);
+
+    var crystal_std = 0 //parseFloat(standardDeviation(crystal_result_list).toFixed(0));
+    var boom_std = 0 //parseFloat(standardDeviation(boom_result_list).toFixed(2));
+
+    return [average_cost, average_booms, crystal_result_list, boom_result_list, median_cost, median_booms, max_cost, min_cost, max_booms, min_booms, crystal_std, boom_std, crystal_result_list]
+}
+//(successRate, maintainRate, decreaseRate, boomRate)
+var boomChartObject;
+
+function do_stuff() {
+    if (boomChartObject) {
+        boomChartObject.destroy();
+    }
+    let item_level = parseInt(document.getElementById('level').value);
+    let current_star = parseInt(document.getElementById('cur_stars').value);
+    let desired_star = parseInt(document.getElementById('target_stars').value);
+    let mode = parseInt(document.getElementById('mode').value);
+    let sunny_sunday = document.getElementById('sunny_sunday').checked;
+    let total_trials = document.getElementById('trials').value;
+
+    if (getBaseCost(0, item_level) === null) {
+        document.getElementById('result').style.display = 'none';
+        document.getElementById('error-container').style.display = '';
+        document.getElementById('error-msg').innerHTML =
+            `<p style="color:#8b3687">Error: no Quanah cost table for item level ${item_level}. Costs were only measured for levels 120, 130, 140, 150, 160, 170, 180, 200, 210, 220, 230, 240, 250, 260, 270, 280, 290 and 300 (level 190 was not tested).</p>`
+        return false
+    }
+    if (desired_star > QUANAH_MAX_STAR || desired_star < 0 || current_star < 0 || desired_star <= current_star) {
+        document.getElementById('result').style.display = 'none';
+        document.getElementById('error-container').style.display = '';
+        document.getElementById('error-msg').innerHTML =
+            `<p style="color:#8b3687">Error: Minimum Star Value is 0 and Maximum Star Value is ${QUANAH_MAX_STAR}, and target stars must be higher than current stars.</p>`
+        return false
+    }
+
+    var result = repeatExperiment(total_trials, current_star, desired_star, item_level, mode, sunny_sunday);
+    if (result === null) {
+        document.getElementById('result').style.display = 'none';
+        document.getElementById('error-container').style.display = '';
+        document.getElementById('error-msg').innerHTML =
+            `<p style="color:#8b3687">Error: no Quanah cost table for item level ${item_level}.</p>`
+        return false
+    }
+    //result = [average_cost, average_booms, crystal_result_list, boom_result_list, median_cost, median_booms, max_cost, min_cost, max_booms, min_booms, crystal_std, boom_std, crystal_result_list]
+    var average_crystals = result[0].toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var average_booms = result[1];
+
+    var median_cost = result[4].toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var median_booms = result[5];
+
+    var crystal_result_list = result[2];
+    var boom_result_list = result[3];
+
+    var max_cost = result[6].toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var min_cost = result[7].toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+    var max_booms = result[8];
+    var min_booms = result[9];
+
+    var seventy_fifth_percentile = (percentile(crystal_result_list, 0.75).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var eighty_fifth_percentile = (percentile(crystal_result_list, 0.85).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var ninty_fifth_percentile = (percentile(crystal_result_list, 0.95).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+    var seventy_fifth_percentile_boom = (percentile(boom_result_list, 0.75).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var eighty_fifth_percentile_boom = (percentile(boom_result_list, 0.85).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var ninty_fifth_percentile_boom = (percentile(boom_result_list, 0.95).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+    var x_axis = 'Crystal Cost';
+    var bar_data = crystal_result_list;
+    var stat_title = 'Quanah Crystal Stats';
+    var percentile_title = 'Quanah Crystal Percentiles';
+    var currency = 'crystals'
+
+    if (boomChartObject) {
+        boomChartObject.destroy();
+    }
+    let boomPercentiles = {
+        median_booms, seventy_fifth_percentile_boom, eighty_fifth_percentile_boom, ninty_fifth_percentile_boom
+    };
+    
+    if (!CREATED_CHART){
+    var boomChartObject = buildBoomChart(boom_result_list, boomPercentiles);
+    CREATED_CHART = true
+    }
+    else {
+    var boomChartObject = updateBoomChart(boom_result_list, boomPercentiles);
+    }
+
+    document.getElementById("boom-chart-container").style.display = '';
+    document.getElementById('result').style.display = '';
+    document.getElementById('error-container').style.display = 'none';
+
+    document.getElementById('result').innerHTML =
+        `
 <div class="container secondarycon">
-  <div class="statBox statBox1" style="background-color:#aaa;">
-    <h2 style="text-align:center;">Quanah Crystal Stats</h2>
-    <p style="text-align:center;">
-      Average cost: ${fmt(avg)} crystals<br />
-      Median cost: ${fmt(percentile(sortedCosts, 0.5))} crystals<br />
-      Range: ${fmt(sortedCosts[0])} - ${fmt(sortedCosts[sortedCosts.length-1])} crystals<br />
-      Average attempts: ${avgAttempts.toFixed(1)}
+  <div class=" statBox statBox1" style="background-color:#aaa;">
+    <h2 style="text-align:center;">${stat_title}</h2>
+    	<p style="text-align:center;"">
+    		Average cost: ${average_crystals}<br />
+        Median cost: ${median_cost}<br />
+        Range of cost: ${min_cost} - ${max_cost}<br />
+    	</p>
+  </div>
+  <div class=" statBox statBox2" style="background-color:#bbb;">
+    <h2 style="text-align:center;">${percentile_title}</h2>
+    <p style="text-align:center;"">
+    	75% chance within ${seventy_fifth_percentile} ${currency}<br />
+    	85% chance within ${eighty_fifth_percentile} ${currency}<br />
+    	95% chance within ${ninty_fifth_percentile} ${currency}<br />
     </p>
   </div>
-  <div class="statBox statBox2" style="background-color:#bbb;">
-    <h2 style="text-align:center;">Crystal Percentiles</h2>
-    <p style="text-align:center;">
-      75% chance within ${fmt(percentile(sortedCosts, 0.75))} crystals<br />
-      85% chance within ${fmt(percentile(sortedCosts, 0.85))} crystals<br />
-      95% chance within ${fmt(percentile(sortedCosts, 0.95))} crystals<br />
-    </p>
+  
+  <div class=" statBox statBox3" style="background-color:#aaa;">
+    <h2 style="text-align:center;"">Boom Stats</h2>
+    	<p style="text-align:center;"">
+    		Average booms: ${average_booms}<br />
+    		Median booms: ${median_booms}<br />
+    		Range of booms: ${min_booms} - ${max_booms}<br />
+    	</p>
   </div>
-  <div class="statBox statBox3" style="background-color:#aaa;">
-    <h2 style="text-align:center;">Boom Stats</h2>
-    <p style="text-align:center;">
-      Average booms: ${avgBooms.toFixed(2)}<br />
-      Median booms: ${percentile(sortedBooms, 0.5)}<br />
-      ${noBoomPct}% of trials had no boom<br />
-    </p>
-  </div>
-  <div class="statBox statBox4" style="background-color:#bbb;">
+  <div class=" statBox statBox4" style="background-color:#bbb;">
     <h2 style="text-align:center;">Boom Percentiles</h2>
-    <p style="text-align:center;">
-      75% chance within ${percentile(sortedBooms, 0.75)} booms<br />
-      85% chance within ${percentile(sortedBooms, 0.85)} booms<br />
-      95% chance within ${percentile(sortedBooms, 0.95)} booms<br />
+    <p style="text-align:center;"">
+    	75% chance within ${seventy_fifth_percentile_boom} booms<br />
+    	85% chance within ${eighty_fifth_percentile_boom} booms<br />
+    	95% chance within ${ninty_fifth_percentile_boom} booms<br />
     </p>
   </div>
 </div>
-<p style="text-align:center; margin-top:12px;">${trials.toLocaleString()} trials, ${cur}★ → ${target}★, level 200, Enhancement Mode ${mode} (all boom stars), Sunny Sunday ${sunnySunday ? 'ON (30% less boom, no cost discount)' : 'OFF'}. Tutorial gives 2,000 crystals.</p>`;
+    `
 }
+
+// Rebuilds the per-star cost/rate table for the selected item level (Mode 1).
 function buildCostTable() {
-  const tbody = document.getElementById('cost-table-body');
-  if (!tbody) return;
-  let html = '';
-  for (let s = 0; s < MAX_STAR; s++) {
-    const [pS, pB] = QUANAH_RATES_M1[s];
-    const cost = QUANAH_COSTS_LVL200[s];
-    const drop = BOOM_DROP_TO[s] !== undefined ? BOOM_DROP_TO[s] + '★' : '-';
-    html += `<tr><td>${s}★ → ${s+1}★</td><td>${cost}</td><td>${(pS*100).toFixed(1)}%</td><td>${pB ? (pB*100).toFixed(1)+'%' : '-'}</td><td>${drop}</td></tr>`;
-  }
-  tbody.innerHTML = html;
+    var level = parseInt(document.getElementById('level').value);
+    var label = document.getElementById('cost-table-level');
+    var tbody = document.getElementById('cost-table-body');
+    if (!tbody) return;
+    if (label) label.textContent = 'level ' + level;
+    if (getBaseCost(0, level) === null) {
+        tbody.innerHTML = '<tr><td colspan="5">No cost table for this level yet.</td></tr>';
+        return;
+    }
+    var html = '';
+    for (var s = 0; s < QUANAH_MAX_STAR; s++) {
+        var rates = getRates(s, 1, false);
+        var cost = getBaseCost(s, level);
+        var drop = QUANAH_BOOM_DROP_TO[s] !== undefined ? QUANAH_BOOM_DROP_TO[s] + '★' : '-';
+        html += '<tr><td>' + s + '★ → ' + (s + 1) + '★</td><td>' + cost + '</td><td>' + (rates[0] * 100).toFixed(1) + '%</td><td>' + (rates[1] ? (rates[1] * 100).toFixed(1) + '%' : '-') + '</td><td>' + drop + '</td></tr>';
+    }
+    tbody.innerHTML = html;
 }
+
 document.addEventListener("DOMContentLoaded", function () {
-  buildCostTable();
-  document.getElementById("calculateButton").addEventListener("click", runCalculator);
+    document.getElementById("calculateButton").addEventListener("click", function () {
+        loaderOn();
+        setTimeout(loaderOff, 100);
+    });
+    setTimeout(function () {
+        $("#toast").toast('show')
+    }, 1000)
+    buildCostTable();
+    document.getElementById('level').addEventListener('change', buildCostTable);
 });
