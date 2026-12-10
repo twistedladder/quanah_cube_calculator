@@ -27,6 +27,17 @@
 //   "safeguard 3x at 16" is Mode 4 at 15-17 (x3, success unchanged).
 //
 // Sunny Sunday: destroy x 0.7, NO cost discount on Quanah Crystals.
+//
+// Inspector's Mapae badge: starforced with Mapae Fragments instead of
+// Quanah Crystals, and there is NO item level — one cost schedule only
+// (QUANAH_MAPAE_COSTS below). Success/destroy rates, boom drops,
+// Enhancement Modes and Sunny Sunday are identical to equipment, so the
+// same QUANAH_RATES / QUANAH_MODES / QUANAH_BOOM_DROP_TO apply; Sunny
+// Sunday's cost discount does not apply to fragments either. Restoring a
+// destroyed Mapae costs 100 Quanah Crystals per boom. Source:
+// masonym.dev, https://masonym.dev/quanah/calculators?section=starforce&sfi=mapae
+// (extracted Dec 10, 2026). That page gives no explicit source
+// attribution for its numbers — treat them as community-calculator data.
 
 var QUANAH_COSTS_BY_LEVEL = {
     120: {0:10, 1:10, 2:10, 3:10, 4:10, 5:20, 6:20, 7:20, 8:20, 9:20, 10:30, 11:30, 12:30, 13:30, 14:30, 15:15, 16:18, 17:21, 18:24, 19:28, 20:32, 21:36},
@@ -93,6 +104,20 @@ var QUANAH_MODES = {
 
 var QUANAH_MAX_STAR = 22;
 
+// Inspector's Mapae badge, Mode 1 cost per attempt in Mapae Fragments,
+// keyed by CURRENT star (cost to attempt currentStar -> currentStar+1).
+// No item level. Mode cost = floor(Mode 1 cost x mode multiplier), same
+// multipliers as equipment (see QUANAH_MODES).
+var QUANAH_MAPAE_COSTS = {
+    0:1, 1:1, 2:1, 3:1, 4:1, 5:2, 6:2, 7:2, 8:2, 9:2,
+    10:3, 11:3, 12:3, 13:3, 14:3, 15:4, 16:4, 17:5, 18:6, 19:7, 20:8, 21:9,
+};
+
+// Restoring a destroyed Inspector's Mapae costs this many Quanah
+// Crystals per boom (masonym.dev). Badge only — no equivalent figure is
+// given for equipment, so do not invent one.
+var QUANAH_MAPAE_RESTORE_CRYSTALS = 100;
+
 // Returns the Mode 1 base cost in crystals for an attempt at current_star,
 // or null if the item level has no cost table (e.g. 190 was never tested).
 // Callers must NOT fall back to another level's costs.
@@ -101,6 +126,22 @@ function getBaseCost(current_star, item_level) {
     if (!table) return null;
     var cost = table[current_star];
     return (cost === undefined) ? null : cost;
+}
+
+// Returns the Mode 1 base cost in Mapae Fragments for a badge attempt at
+// current_star, or null if there is no such star. The badge has no item
+// level, so none is taken.
+function getMapaeBaseCost(current_star) {
+    var cost = QUANAH_MAPAE_COSTS[current_star];
+    return (cost === undefined) ? null : cost;
+}
+
+// Mode 1 base cost for either item type: 'mapae' uses the fragment table
+// (item_level ignored); anything else is equipment and keeps the
+// getBaseCost contract above, including null for untested levels (190).
+function getBaseCostForItem(current_star, item_type, item_level) {
+    if (item_type === 'mapae') return getMapaeBaseCost(current_star);
+    return getBaseCost(current_star, item_level);
 }
 
 // Returns [success, destroy] for an attempt at current_star under the

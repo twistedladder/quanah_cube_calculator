@@ -82,11 +82,14 @@ function median(values) {
         return (values[half - 1] + values[half]) / 2.0;
 }
 
-function attemptCost(current_star, item_level, mode) {
-    // Quanah: Mode 1 base cost from the per-level table, multiplied by the
-    // Enhancement Mode multiplier (modes only apply at 15+), rounded down.
-    // Returns null when the item level has no cost table.
-    var base_cost = getBaseCost(current_star, item_level);
+function attemptCost(current_star, item_level, mode, item_type) {
+    // Quanah: Mode 1 base cost from the per-level table (equipment, in
+    // crystals) or the Mapae fragment table (badge, item_type 'mapae',
+    // item_level ignored), multiplied by the Enhancement Mode multiplier
+    // (modes only apply at 15+), rounded down. Returns null when the
+    // equipment item level has no cost table. item_type omitted =
+    // equipment, so existing calls keep working.
+    var base_cost = getBaseCostForItem(current_star, item_type, item_level);
     if (base_cost === null) return null;
     var multiplier = 1;
     if (current_star >= 15 && QUANAH_MODES[current_star]) {
@@ -277,16 +280,20 @@ function determineOutcome(current_star, mode, sunny_sunday) {
     }
 }
 
-function performExperiment(current_stars, desired_star, item_level, mode, sunny_sunday) {
-    /** returns [total_crystals, total_booms], or null if the level has no cost table */
+function performExperiment(current_stars, desired_star, item_level, mode, sunny_sunday, item_type) {
+    /** returns [total_cost, total_booms, total_attempts] (cost in crystals
+        for equipment, fragments for the Mapae badge), or null if the
+        equipment level has no cost table */
     var current_star = current_stars;
     var total_crystals = 0;
     var total_booms = 0;
+    var total_attempts = 0;
 
     while (current_star < desired_star) {
-        var cost = attemptCost(current_star, item_level, mode);
+        var cost = attemptCost(current_star, item_level, mode, item_type);
         if (cost === null) return null;
         total_crystals = total_crystals + cost;
+        total_attempts++;
 
         var outcome = determineOutcome(current_star, mode, sunny_sunday);
 
@@ -299,13 +306,14 @@ function performExperiment(current_stars, desired_star, item_level, mode, sunny_
         // Maintain: star stays the same, try again.
     }
 
-    return [total_crystals, total_booms]
+    return [total_crystals, total_booms, total_attempts]
 }
 
-function repeatExperiment(total_trials, current_star, desired_star, item_level, mode, sunny_sunday) {
-    //* return [average_cost, average_booms, crystal_result_list, boom_result_list] */
+function repeatExperiment(total_trials, current_star, desired_star, item_level, mode, sunny_sunday, item_type) {
+    //* return [average_cost, average_booms, crystal_result_list, boom_result_list, ..., average_attempts] */
     var total_crystals = 0;
     var total_booms = 0;
+    var total_attempts = 0;
     var current_trial = 0;
     var crystal_result_list = [];
     var boom_result_list = [];
@@ -314,17 +322,19 @@ function repeatExperiment(total_trials, current_star, desired_star, item_level, 
         // One experiment per trial: cost and booms come from the SAME trial
         // (the original ran performExperiment twice, so its cost and boom
         // lists were from different trials).
-        var trial = performExperiment(current_star, desired_star, item_level, mode, sunny_sunday);
+        var trial = performExperiment(current_star, desired_star, item_level, mode, sunny_sunday, item_type);
         if (trial === null) return null;
         crystal_result_list.push(trial[0]);
         boom_result_list.push(trial[1]);
 
         total_crystals = total_crystals + trial[0];
         total_booms = total_booms + trial[1];
+        total_attempts = total_attempts + trial[2];
         current_trial++;
     }
     var average_cost = parseFloat((total_crystals / total_trials).toFixed(0));
     var average_booms = parseFloat((total_booms / total_trials).toFixed(2));
+    var average_attempts = parseFloat((total_attempts / total_trials).toFixed(1));
 
     var median_cost = median(crystal_result_list);
     var median_booms = median(boom_result_list);
@@ -338,7 +348,7 @@ function repeatExperiment(total_trials, current_star, desired_star, item_level, 
     var crystal_std = 0 //parseFloat(standardDeviation(crystal_result_list).toFixed(0));
     var boom_std = 0 //parseFloat(standardDeviation(boom_result_list).toFixed(2));
 
-    return [average_cost, average_booms, crystal_result_list, boom_result_list, median_cost, median_booms, max_cost, min_cost, max_booms, min_booms, crystal_std, boom_std, crystal_result_list]
+    return [average_cost, average_booms, crystal_result_list, boom_result_list, median_cost, median_booms, max_cost, min_cost, max_booms, min_booms, crystal_std, boom_std, crystal_result_list, average_attempts]
 }
 //(successRate, maintainRate, decreaseRate, boomRate)
 var boomChartObject;
@@ -347,6 +357,9 @@ function do_stuff() {
     if (boomChartObject) {
         boomChartObject.destroy();
     }
+    let item_type_el = document.getElementById('item_type');
+    let item_type = item_type_el ? item_type_el.value : 'equipment';
+    let is_mapae = (item_type === 'mapae');
     let item_level = parseInt(document.getElementById('level').value);
     let current_star = parseInt(document.getElementById('cur_stars').value);
     let desired_star = parseInt(document.getElementById('target_stars').value);
@@ -354,7 +367,7 @@ function do_stuff() {
     let sunny_sunday = document.getElementById('sunny_sunday').checked;
     let total_trials = document.getElementById('trials').value;
 
-    if (getBaseCost(0, item_level) === null) {
+    if (!is_mapae && getBaseCost(0, item_level) === null) {
         document.getElementById('result').style.display = 'none';
         document.getElementById('error-container').style.display = '';
         document.getElementById('error-msg').innerHTML =
@@ -369,7 +382,7 @@ function do_stuff() {
         return false
     }
 
-    var result = repeatExperiment(total_trials, current_star, desired_star, item_level, mode, sunny_sunday);
+    var result = repeatExperiment(total_trials, current_star, desired_star, item_level, mode, sunny_sunday, item_type);
     if (result === null) {
         document.getElementById('result').style.display = 'none';
         document.getElementById('error-container').style.display = '';
@@ -401,11 +414,24 @@ function do_stuff() {
     var eighty_fifth_percentile_boom = (percentile(boom_result_list, 0.85).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     var ninty_fifth_percentile_boom = (percentile(boom_result_list, 0.95).toFixed(0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-    var x_axis = 'Crystal Cost';
+    var x_axis = is_mapae ? 'Fragment Cost' : 'Crystal Cost';
     var bar_data = crystal_result_list;
-    var stat_title = 'Quanah Crystal Stats';
-    var percentile_title = 'Quanah Crystal Percentiles';
-    var currency = 'crystals'
+    var stat_title = is_mapae ? 'Mapae Fragment Stats' : 'Quanah Crystal Stats';
+    var percentile_title = is_mapae ? 'Mapae Fragment Percentiles' : 'Quanah Crystal Percentiles';
+    var currency = is_mapae ? 'fragments' : 'crystals'
+
+    // Badge only: restoring a destroyed Mapae costs 100 Quanah Crystals
+    // per boom, so surface the restore bill alongside the boom stats,
+    // derived from the same boom list. Equipment shows no restore line
+    // (no such figure is known for equipment — do not invent one).
+    var restore_html = '';
+    if (is_mapae) {
+        var fmt = function (n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
+        restore_html =
+            'Average restore cost: ' + fmt(average_booms * QUANAH_MAPAE_RESTORE_CRYSTALS) + ' Quanah Crystals<br />' +
+            'Median restore cost: ' + fmt(median_booms * QUANAH_MAPAE_RESTORE_CRYSTALS) + ' Quanah Crystals<br />' +
+            'Range of restore cost: ' + fmt(min_booms * QUANAH_MAPAE_RESTORE_CRYSTALS) + ' - ' + fmt(max_booms * QUANAH_MAPAE_RESTORE_CRYSTALS) + ' Quanah Crystals<br />';
+    }
 
     if (boomChartObject) {
         boomChartObject.destroy();
@@ -452,6 +478,7 @@ function do_stuff() {
     		Average booms: ${average_booms}<br />
     		Median booms: ${median_booms}<br />
     		Range of booms: ${min_booms} - ${max_booms}<br />
+        ${restore_html}
     	</p>
   </div>
   <div class=" statBox statBox4" style="background-color:#bbb;">
@@ -466,25 +493,61 @@ function do_stuff() {
     `
 }
 
-// Rebuilds the per-star cost/rate table for the selected item level (Mode 1).
+// Current item type from the selector: 'equipment' (default) or 'mapae'.
+function currentItemType() {
+    var el = document.getElementById('item_type');
+    return el ? el.value : 'equipment';
+}
+
+// Rebuilds the per-star cost/rate table for the selected item (Mode 1):
+// equipment costs by item level in crystals, badge costs in fragments.
 function buildCostTable() {
-    var level = parseInt(document.getElementById('level').value);
+    var item_type = currentItemType();
+    var is_mapae = (item_type === 'mapae');
+    var level_el = document.getElementById('level');
+    var level = level_el ? parseInt(level_el.value) : 200;
     var label = document.getElementById('cost-table-level');
+    var currency_th = document.getElementById('cost-table-currency');
     var tbody = document.getElementById('cost-table-body');
     if (!tbody) return;
-    if (label) label.textContent = 'level ' + level;
-    if (getBaseCost(0, level) === null) {
+    if (label) label.textContent = is_mapae ? "Inspector's Mapae" : 'level ' + level;
+    if (currency_th) currency_th.textContent = is_mapae ? 'Cost (fragments)' : 'Cost (crystals)';
+    if (!is_mapae && getBaseCost(0, level) === null) {
         tbody.innerHTML = '<tr><td colspan="5">No cost table for this level yet.</td></tr>';
         return;
     }
     var html = '';
     for (var s = 0; s < QUANAH_MAX_STAR; s++) {
         var rates = getRates(s, 1, false);
-        var cost = getBaseCost(s, level);
-        var drop = QUANAH_BOOM_DROP_TO[s] !== undefined ? QUANAH_BOOM_DROP_TO[s] + '★' : '-';
-        html += '<tr><td>' + s + '★ → ' + (s + 1) + '★</td><td>' + cost + '</td><td>' + (rates[0] * 100).toFixed(1) + '%</td><td>' + (rates[1] ? (rates[1] * 100).toFixed(1) + '%' : '-') + '</td><td>' + drop + '</td></tr>';
+        var cost = getBaseCostForItem(s, item_type, level);
+        var drop = QUANAH_BOOM_DROP_TO[s] !== undefined ? QUANAH_BOOM_DROP_TO[s] + '\u2605' : '-';
+        html += '<tr><td>' + s + '\u2605 \u2192 ' + (s + 1) + '\u2605</td><td>' + cost + '</td><td>' + (rates[0] * 100).toFixed(1) + '%</td><td>' + (rates[1] ? (rates[1] * 100).toFixed(1) + '%' : '-') + '</td><td>' + drop + '</td></tr>';
     }
     tbody.innerHTML = html;
+}
+
+// Item selector toggle: the badge has no item level, so hide/disable the
+// level selector for it, and swap the explainer note / subtitle wording
+// between crystals (equipment) and fragments (badge).
+function updateItemTypeUI() {
+    var is_mapae = (currentItemType() === 'mapae');
+    var level_row = document.getElementById('level-row');
+    var level_el = document.getElementById('level');
+    if (level_row) level_row.style.display = is_mapae ? 'none' : '';
+    if (level_el) level_el.disabled = is_mapae;
+    var note = document.getElementById('quanah-note');
+    if (note) {
+        note.innerHTML = is_mapae
+            ? "<strong>Inspector's Mapae: costs are in Mapae Fragments, not crystals or mesos.</strong> Reaching 1&ndash;5\u2605 costs 1 fragment per attempt, 6&ndash;10\u2605 costs 2, 11&ndash;15\u2605 costs 3, then 4 / 4 / 5 / 6 / 7 / 8 / 9 fragments to reach 16&ndash;22\u2605 (see the per-star table below). The badge has no item level. Success, boom, Enhancement Mode and Sunny Sunday behaviour is identical to equipment; Sunny Sunday cuts destruction by 30% only &mdash; its cost discount does not apply to fragments. <strong>Restoring a destroyed Mapae costs 100 Quanah Crystals per boom.</strong> Rates and costs are from masonym.dev, which gives no source attribution for its numbers."
+            : "<strong>Costs are in Quanah Crystals, not mesos.</strong> Reaching 1&ndash;5\u2605 costs 10 crystals per attempt, 6&ndash;10\u2605 costs 20, 11&ndash;15\u2605 costs 30; 15\u2605+ costs rise with item level (see the per-star table below). Rates are Quanah rates from masonym.dev, not GMS/KMS rates. There is no 5/10/15, MVP discount, star catching, or chance time in Quanah. Sunny Sunday cuts destruction by 30% only \u2014 its cost discount does not apply to crystals.";
+    }
+    var subtitle = document.getElementById('head-subtitle');
+    if (subtitle) {
+        subtitle.textContent = is_mapae
+            ? "Inspector's Mapae, in Mapae Fragments. A Quanah fork of MathBro's Star Force Calculator."
+            : "Quanah Crystals only. A Quanah fork of MathBro's Star Force Calculator.";
+    }
+    buildCostTable();
 }
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -495,6 +558,8 @@ document.addEventListener("DOMContentLoaded", function () {
     setTimeout(function () {
         $("#toast").toast('show')
     }, 1000)
-    buildCostTable();
+    updateItemTypeUI();
     document.getElementById('level').addEventListener('change', buildCostTable);
+    var item_type_el = document.getElementById('item_type');
+    if (item_type_el) item_type_el.addEventListener('change', updateItemTypeUI);
 });

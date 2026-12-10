@@ -8,8 +8,8 @@
 
 <script src="jquery-3.4.1.min.js"></script>
 <script src="bootstrap.js"></script>
-<script src="serverDiffs.js?v=20261208"></script>
-<script src="main.js?v=20261208"></script>
+<script src="serverDiffs.js?v=20261210"></script>
+<script src="main.js?v=20261210"></script>
 
 <link rel="stylesheet" href="bootstrap.css">
 <link rel="stylesheet" href="style.css">
@@ -55,18 +55,22 @@
     <h1><span>
             <ion-icon name="star-sharp"></ion-icon>Star Force
         </span> Experimental Probability — Quanah World</h1>
-    <p>Quanah Crystals only. A Quanah fork of MathBro's Star Force Calculator.</p>
+    <p id="head-subtitle">Quanah Crystals only. A Quanah fork of MathBro's Star Force Calculator.</p>
 
 </div>
 
 <div class="container margin-bottom-footer">
-    <div class="quanah-note">
+    <div class="quanah-note" id="quanah-note">
         <strong>Costs are in Quanah Crystals, not mesos.</strong> Reaching 1&ndash;5&#9733; costs 10 crystals per attempt, 6&ndash;10&#9733; costs 20, 11&ndash;15&#9733; costs 30; 15&#9733;+ costs rise with item level (see the per-star table below). Rates are Quanah rates from masonym.dev, not GMS/KMS rates. There is no 5/10/15, MVP discount, star catching, or chance time in Quanah. Sunny Sunday cuts destruction by 30% only — its cost discount does not apply to crystals.
     </div>
     <div class="container-fluid maincon">
         <form onsubmit="return false">
             <div class="col-sm-12 containOne">
-                <p>Item Level: <select id="level">
+                <p>Item: <select id="item_type">
+                        <option value="equipment" selected>Equipment (Quanah Crystals)</option>
+                        <option value="mapae">Inspector's Mapae (Mapae Fragments)</option>
+                    </select></p>
+                <p id="level-row">Item Level: <select id="level">
                         <option value="120">120</option>
                         <option value="130">130</option>
                         <option value="140">140</option>
@@ -133,10 +137,10 @@
             </button>
         </div>
         <div class="toast-body">
-            A Quanah World fork of MathBro's Star Force Calculator, using Quanah Crystal costs and Quanah success / boom rates.
+            A Quanah World fork of MathBro's Star Force Calculator, using Quanah Crystal costs (equipment) and Mapae Fragment costs (Inspector's Mapae badge) with Quanah success / boom rates.
             <br>
             <hr style="background-color:black">
-            Costs for levels 120&ndash;300 (except 190) and rates are from <a href="https://masonym.dev/quanah/calculators?section=starforce" target="_blank">masonym.dev</a>, cross-checked against Gene's in-game level-200 costs.
+            Costs for levels 120&ndash;300 (except 190), Mapae badge fragment costs, and rates are from <a href="https://masonym.dev/quanah/calculators?section=starforce" target="_blank">masonym.dev</a> (which gives no source attribution for its numbers), cross-checked against Gene's in-game level-200 costs.
         </div>
     </div>
     <div id="error-container" class="containThree" style="display:none">
@@ -148,7 +152,7 @@
     </div>
     <h2 style="margin-top:24px;">Per-star costs and rates (<span id="cost-table-level">level 200</span>, Mode 1)</h2>
     <table class="cost-table">
-        <thead><tr><th>Attempt</th><th>Cost (crystals)</th><th>Success</th><th>Boom</th><th>Boom drops to</th></tr></thead>
+        <thead><tr><th>Attempt</th><th id="cost-table-currency">Cost (crystals)</th><th>Success</th><th>Boom</th><th>Boom drops to</th></tr></thead>
         <tbody id="cost-table-body"></tbody>
     </table>
 </div>

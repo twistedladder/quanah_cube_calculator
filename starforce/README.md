@@ -8,18 +8,30 @@ root links here from its nav ("Starforcing").
 
 Files (all in `starforce/`):
 - `index.html` — MathBro's original page, rebranded "Quanah World Tools".
-  Nav keeps only Cubing (`../`) and Starforcing. Removed: Server, Item Type,
-  Star Catching, MVP Discount, 5/10/15, +2 Stars, 30% Meso Discount and
-  Boom Event controls. Added: item-level select, Enhancement Mode select,
-  Sunny Sunday checkbox, and a per-star cost/rate table rebuilt on level
-  change. Toast and footer rewritten — no donation ask; footer links to
+  Nav keeps only Cubing (`../`) and Starforcing. Removed: Server, MathBro's
+  Item Type, Star Catching, MVP Discount, 5/10/15, +2 Stars, 30% Meso
+  Discount and Boom Event controls. Added: an Item select (Equipment in
+  Quanah Crystals, or Inspector's Mapae badge in Mapae Fragments),
+  item-level select (hidden/disabled for the badge, which has no level),
+  Enhancement Mode select, Sunny Sunday checkbox, and a per-star cost/rate
+  table rebuilt on item/level change. Script tags are cache-busted
+  (`main.js?v=20261210`, `serverDiffs.js?v=20261210`) — bump the version on
+  every script change, a stale cached script once broke the live page.
+  Toast and footer rewritten — no donation ask; footer links to
   https://github.com/twistedladder/quanah_cube_calculator.
 - `main.js` — MathBro's original simulation engine. `attemptCost`,
   `determineOutcome`, `performExperiment`, `repeatExperiment` and `do_stuff`
-  now use the Quanah tables in `serverDiffs.js`. All MVP / 30%-off /
+  now use the Quanah tables in `serverDiffs.js`, with an `item_type`
+  parameter (`'equipment'` default, `'mapae'` for the badge) threaded
+  through; `repeatExperiment` also returns average attempts as `result[13]`
+  (existing indices unchanged). All MVP / 30%-off /
   5/10/15 / boom-event / chance-time / sauna / AEE / Tyrant / server logic
   and their DOM lookups are removed. Output is "Quanah Crystal Stats /
-  Percentiles" in crystals (no billions division). One fix vs the original:
+  Percentiles" in crystals for equipment and "Mapae Fragment Stats /
+  Percentiles" in fragments for the badge (no billions division); the
+  badge's Boom Stats box also shows restore cost (booms × 100 Quanah
+  Crystals — average/median/range, from the same boom list). Equipment
+  shows no restore line. One fix vs the original:
   `repeatExperiment` now runs one experiment per trial and takes cost and
   booms from the same trial — the original ran `performExperiment` twice,
   so its cost and boom lists came from different trials.
@@ -91,7 +103,35 @@ separate safeguard toggle in Quanah — Modes are the boom protection.
 ## Sunny Sunday
 
 30% less destruction only (destroy ×0.7). Its 30% cost discount does NOT
-apply to Quanah Crystals.
+apply to Quanah Crystals, nor to Mapae Fragments.
+
+## Inspector's Mapae badge (Mapae Fragments)
+
+The Item select also offers the Inspector's Mapae badge, starforced with
+Mapae Fragments. There is no item level for the badge — one cost schedule
+only, max 22★. Success/destroy rates, boom drops, Enhancement Modes and
+Sunny Sunday are identical to equipment (same tables above).
+
+Mode 1 cost per attempt in fragments, keyed by current star
+(`QUANAH_MAPAE_COSTS`): reach 1–5★ = 1, 6–10★ = 2, 11–15★ = 3, then
+16★ = 4, 17★ = 4, 18★ = 5, 19★ = 6, 20★ = 7, 21★ = 8, 22★ = 9.
+Mode cost = floor(Mode 1 cost × mode multiplier), same multipliers as
+equipment — e.g. 15→16★ M2/M3/M4 = 6/10/12, 17→18★ = 7/12/15,
+18→19★ M4 = 39, 21→22★ M2/M3/M4 = 18/31/58.
+
+Restoring a destroyed Mapae costs **100 Quanah Crystals per boom**
+(`QUANAH_MAPAE_RESTORE_CRYSTALS`); the badge results surface the average /
+median / range restore bill alongside the boom stats. No equivalent
+restore figure is known for equipment, so none is shown there.
+
+Source: masonym.dev Quanah calculator, Mapae tab
+(https://masonym.dev/quanah/calculators?section=starforce&sfi=mapae,
+extracted Dec 10, 2026). That page gives no explicit source attribution
+for its numbers — treat them as community-calculator data, same caveat as
+the equipment costs/rates. `getMapaeBaseCost(current_star)` looks up
+fragment costs with no level; `getBaseCostForItem(current_star, item_type,
+item_level)` dispatches between the two and preserves equipment's
+null-for-untested-level (190) contract.
 
 ## Validation (Node harness loading the actual serverDiffs.js + main.js)
 
@@ -108,11 +148,43 @@ apply to Quanah Crystals.
 
 All within ~0.5% of masonym.dev's published totals. Unit checks:
 `getBaseCost(0,190)` is null, `attemptCost(15,200,4)` = 213,
-`attemptCost(18,200,4)` = floor(113 × 6.5) = 734. `node --check` passes
-on both JS files. Every id referenced in `main.js` exists in `index.html`;
-no references remain to `mvp` / `server` / `5_10_15` / `30` / `boom_event` /
-`plus2` / `starcatching` / `item_type` / `safeguard` (only explanatory
-comments/text mention them).
+`attemptCost(18,200,4)` = floor(113 × 6.5) = 734.
+
+Badge validation (Dec 10, 2026, same Node harness; 0→22★):
+
+| Check | Got | masonym.dev target |
+|---|---|---|
+| Badge M1, 50,000 trials | avg 893 fragments, booms 7.36, attempts 201.6 | 896 / 7.38 / ~202 (= 738 restore crystals) |
+| Badge M1, 4×50,000 trials | avg 888.5, booms 7.31, attempts 200.6 | 896 / 7.38 / ~202 |
+| Badge M2, 20,000 trials | avg 1,322, booms 4.91 | 1,325 / 4.93 |
+| Badge M3, 20,000 trials | avg 1,789, booms 2.08 | 1,782 / 2.05 |
+| Badge M4, 20,000 trials | avg 2,257, booms 0.00 | 2,249 / 0 |
+| Badge M1 + Sunny, 50,000 trials | avg 619, booms 3.80, attempts 135.9 | 622 / 3.79 / ~173 att* |
+| Equip Lv 200 M1, 50,000 trials (regression) | avg 15,076, booms 7.30 | 15,235 / 7.38 |
+| Equip Lv 200 M1, 4×50,000 trials (regression) | avg 15,123, booms 7.33, attempts 200.9 | 15,235 / 7.38 / ~202 |
+| Equip Lv 140 M1, 50,000 trials (regression) | avg 6,593, booms 7.38 | 6,599 |
+
+*Sunny Sunday attempts: masonym.dev's ~173 does not square with its own
+622-fragment / 3.79-boom figures (equipment Sunny Sunday is ~136 attempts,
+and the badge shares equipment's rates) — the simulated 135.9 attempts is
+the consistent number; cost and booms match. Mode 1 averages run ~0.5–1%
+under masonym.dev's totals for both badge and equipment, consistent with
+those totals coming from masonym.dev's own 10,000-trial simulation.
+
+Badge unit checks: 15→16★ M2/M3/M4 = 6/10/12, 17→18★ = 7/12/15,
+18→19★ M4 = 39, 21→22★ M2/M3/M4 = 18/31/58, `getMapaeBaseCost(15)` = 4,
+badge lookup ignores item level, restore constant = 100. A fake-DOM run
+also exercised the toggle end to end: badge selection hides/disables the
+level selector, table heading becomes "Inspector's Mapae" with
+"Cost (fragments)" (15→16★ = 4, 21→22★ = 9), note/subtitle swap to
+fragments + restore wording, Calculate output is "Mapae Fragment Stats"
+with average/median/range restore-crystal lines; switching back restores
+the equipment wording, and equipment output has no restore line.
+`node --check` passes on both JS files. Every id referenced in `main.js`
+exists in `index.html`; no references remain to `mvp` / `server` /
+`5_10_15` / `30` / `boom_event` / `plus2` / `starcatching` / `safeguard`
+(only explanatory comments/text mention them). Note `item_type` is now
+this fork's own Item selector id, not MathBro's removed control.
 
 ## Hosting
 
